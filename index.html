@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>3D FPS Game</title>
+<title>Mobile Zombie FPS</title>
 
 <style>
 
@@ -10,14 +10,50 @@ body{
 margin:0;
 overflow:hidden;
 background:black;
+font-family:Arial;
 }
 
-#info{
+#ui{
 position:absolute;
 top:10px;
 left:10px;
 color:white;
-font-family:Arial;
+}
+
+#crosshair{
+position:absolute;
+top:50%;
+left:50%;
+width:18px;
+height:18px;
+margin-left:-9px;
+margin-top:-9px;
+border:2px solid white;
+border-radius:50%;
+}
+
+#joystick{
+position:absolute;
+bottom:40px;
+left:40px;
+width:120px;
+height:120px;
+background:rgba(255,255,255,0.2);
+border-radius:50%;
+}
+
+#shoot{
+position:absolute;
+bottom:60px;
+right:60px;
+width:90px;
+height:90px;
+background:red;
+border-radius:50%;
+color:white;
+font-size:20px;
+text-align:center;
+line-height:90px;
 }
 
 </style>
@@ -26,9 +62,14 @@ font-family:Arial;
 
 <body>
 
-<div id="info">
-WASD 이동 / 마우스 클릭 발사
+<div id="ui">
+Health : <span id="health">100</span><br>
+Score : <span id="score">0</span>
 </div>
+
+<div id="crosshair"></div>
+<div id="joystick"></div>
+<div id="shoot">FIRE</div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.152.0/build/three.min.js"></script>
 
@@ -44,58 +85,127 @@ window.innerWidth/window.innerHeight,
 );
 
 const renderer=new THREE.WebGLRenderer();
-
 renderer.setSize(window.innerWidth,window.innerHeight);
-
 document.body.appendChild(renderer.domElement);
 
-const floorGeometry=new THREE.PlaneGeometry(200,200);
+const light=new THREE.DirectionalLight(0xffffff,1);
+light.position.set(10,20,10);
+scene.add(light);
 
-const floorMaterial=new THREE.MeshBasicMaterial({
-color:0x333333
-});
-
-const floor=new THREE.Mesh(floorGeometry,floorMaterial);
+const floorGeo=new THREE.PlaneGeometry(200,200);
+const floorMat=new THREE.MeshStandardMaterial({color:0x444444});
+const floor=new THREE.Mesh(floorGeo,floorMat);
 
 floor.rotation.x=-Math.PI/2;
-
 scene.add(floor);
 
-camera.position.y=2;
+camera.position.set(0,2,5);
 
-const playerSpeed=0.3;
+let moveX=0;
+let moveZ=0;
 
-let keys={};
+const joystick=document.getElementById("joystick");
 
-document.addEventListener("keydown",e=>keys[e.key]=true);
-document.addEventListener("keyup",e=>keys[e.key]=false);
+joystick.addEventListener("touchmove",e=>{
+
+let rect=joystick.getBoundingClientRect();
+let touch=e.touches[0];
+
+moveX=(touch.clientX-rect.left-60)/60;
+moveZ=(touch.clientY-rect.top-60)/60;
+
+});
+
+joystick.addEventListener("touchend",()=>{
+moveX=0;
+moveZ=0;
+});
 
 let bullets=[];
+let zombies=[];
+let score=0;
+let health=100;
 
-document.addEventListener("click",shoot);
+document.getElementById("shoot").addEventListener("touchstart",shoot);
 
 function shoot(){
 
-const geo=new THREE.SphereGeometry(0.1);
+let targetZombie=null;
+let minDist=999;
 
-const mat=new THREE.MeshBasicMaterial({color:0xffff00});
+zombies.forEach(z=>{
 
-const bullet=new THREE.Mesh(geo,mat);
+let dist=z.position.distanceTo(camera.position);
 
-bullet.position.copy(camera.position);
+if(dist<minDist){
+minDist=dist;
+targetZombie=z;
+}
 
-scene.add(bullet);
+});
 
-bullets.push(bullet);
+if(targetZombie){
+
+explosion(targetZombie.position);
+
+scene.remove(targetZombie);
+
+zombies.splice(zombies.indexOf(targetZombie),1);
+
+score++;
+
+document.getElementById("score").innerText=score;
+
+}
+
+}
+
+function spawnZombie(){
+
+const geo=new THREE.BoxGeometry(1,2,1);
+const mat=new THREE.MeshStandardMaterial({color:0x00aa00});
+
+const zombie=new THREE.Mesh(geo,mat);
+
+zombie.position.set(
+Math.random()*20-10,
+1,
+Math.random()*-40
+);
+
+scene.add(zombie);
+
+zombies.push(zombie);
+
+}
+
+setInterval(spawnZombie,2000);
+
+function explosion(pos){
+
+for(let i=0;i<8;i++){
+
+const geo=new THREE.SphereGeometry(0.2);
+const mat=new THREE.MeshBasicMaterial({color:0xffaa00});
+
+const p=new THREE.Mesh(geo,mat);
+
+p.position.copy(pos);
+
+scene.add(p);
+
+setTimeout(()=>{
+scene.remove(p);
+},300);
+
+}
 
 }
 
 function movePlayer(){
 
-if(keys["w"]) camera.position.z-=playerSpeed;
-if(keys["s"]) camera.position.z+=playerSpeed;
-if(keys["a"]) camera.position.x-=playerSpeed;
-if(keys["d"]) camera.position.x+=playerSpeed;
+camera.position.x+=moveX*0.2;
+camera.position.z+=moveZ*0.2;
 
 }
 
@@ -105,8 +215,30 @@ requestAnimationFrame(animate);
 
 movePlayer();
 
-bullets.forEach(b=>{
-b.position.z-=1;
+zombies.forEach(z=>{
+
+let dir=new THREE.Vector3()
+.subVectors(camera.position,z.position)
+.normalize();
+
+z.position.add(dir.multiplyScalar(0.03));
+
+if(z.position.distanceTo(camera.position)<1.5){
+
+health--;
+
+document.getElementById("health").innerText=health;
+
+if(health<=0){
+
+alert("Game Over");
+
+location.reload();
+
+}
+
+}
+
 });
 
 renderer.render(scene,camera);
