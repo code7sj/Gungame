@@ -2,87 +2,118 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Gun Game</title>
+<title>3D FPS Game</title>
+
 <style>
+
 body{
+margin:0;
+overflow:hidden;
 background:black;
+}
+
+#info{
+position:absolute;
+top:10px;
+left:10px;
 color:white;
-text-align:center;
+font-family:Arial;
 }
-canvas{
-background:#222;
-}
+
 </style>
+
 </head>
 
 <body>
 
-<h2>Gun Game</h2>
-<p>마우스를 클릭하면 총알이 발사됩니다</p>
+<div id="info">
+WASD 이동 / 마우스 클릭 발사
+</div>
 
-<canvas id="game" width="800" height="500"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.0/build/three.min.js"></script>
 
 <script>
 
-const canvas=document.getElementById("game");
-const ctx=canvas.getContext("2d");
+const scene=new THREE.Scene();
+
+const camera=new THREE.PerspectiveCamera(
+75,
+window.innerWidth/window.innerHeight,
+0.1,
+1000
+);
+
+const renderer=new THREE.WebGLRenderer();
+
+renderer.setSize(window.innerWidth,window.innerHeight);
+
+document.body.appendChild(renderer.domElement);
+
+const floorGeometry=new THREE.PlaneGeometry(200,200);
+
+const floorMaterial=new THREE.MeshBasicMaterial({
+color:0x333333
+});
+
+const floor=new THREE.Mesh(floorGeometry,floorMaterial);
+
+floor.rotation.x=-Math.PI/2;
+
+scene.add(floor);
+
+camera.position.y=2;
+
+const playerSpeed=0.3;
+
+let keys={};
+
+document.addEventListener("keydown",e=>keys[e.key]=true);
+document.addEventListener("keyup",e=>keys[e.key]=false);
 
 let bullets=[];
-let enemies=[];
-let score=0;
 
-canvas.addEventListener("click",shoot);
+document.addEventListener("click",shoot);
 
-function shoot(e){
+function shoot(){
 
-const rect=canvas.getBoundingClientRect();
+const geo=new THREE.SphereGeometry(0.1);
 
-bullets.push({
-x:400,
-y:480,
-dx:(e.clientX-rect.left-400)/20,
-dy:(e.clientY-rect.top-480)/20
-});
+const mat=new THREE.MeshBasicMaterial({color:0xffff00});
 
-}
+const bullet=new THREE.Mesh(geo,mat);
 
-function spawnEnemy(){
+bullet.position.copy(camera.position);
 
-enemies.push({
-x:Math.random()*760,
-y:0
-});
+scene.add(bullet);
+
+bullets.push(bullet);
 
 }
 
-setInterval(spawnEnemy,1000);
+function movePlayer(){
 
-function update(){
+if(keys["w"]) camera.position.z-=playerSpeed;
+if(keys["s"]) camera.position.z+=playerSpeed;
+if(keys["a"]) camera.position.x-=playerSpeed;
+if(keys["d"]) camera.position.x+=playerSpeed;
 
-ctx.clearRect(0,0,800,500);
+}
+
+function animate(){
+
+requestAnimationFrame(animate);
+
+movePlayer();
 
 bullets.forEach(b=>{
-b.x+=b.dx;
-b.y+=b.dy;
-
-ctx.fillStyle="yellow";
-ctx.fillRect(b.x,b.y,5,5);
+b.position.z-=1;
 });
 
-enemies.forEach((e,i)=>{
-
-e.y+=2;
-
-ctx.fillStyle="red";
-ctx.fillRect(e.x,e.y,40,40);
-
-});
-
-requestAnimationFrame(update);
+renderer.render(scene,camera);
 
 }
 
-update();
+animate();
 
 </script>
 
