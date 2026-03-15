@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Gun Game</title>
+<style>
+body{
+background:black;
+color:white;
+text-align:center;
+}
+canvas{
+background:#222;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Gun Game</h2>
+<p>마우스를 클릭하면 총알이 발사됩니다</p>
+
+<canvas id="game" width="800" height="500"></canvas>
+
+<script>
+
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let bullets=[];
+let enemies=[];
+let score=0;
+
+canvas.addEventListener("click",shoot);
+
+function shoot(e){
+
+const rect=canvas.getBoundingClientRect();
+
+bullets.push({
+x:400,
+y:480,
+dx:(e.clientX-rect.left-400)/20,
+dy:(e.clientY-rect.top-480)/20
+});
+
+}
+
+function spawnEnemy(){
+
+enemies.push({
+x:Math.random()*760,
+y:0
+});
+
+}
+
+setInterval(spawnEnemy,1000);
+
+function update(){
+
+ctx.clearRect(0,0,800,500);
+
+bullets.forEach(b=>{
+b.x+=b.dx;
+b.y+=b.dy;
+
+ctx.fillStyle="yellow";
+ctx.fillRect(b.x,b.y,5,5);
+});
+
+enemies.forEach((e,i)=>{
+
+e.y+=2;
+
+ctx.fillStyle="red";
+ctx.fillRect(e.x,e.y,40,40);
+
+});
+
+requestAnimationFrame(update);
+
+}
+
+update();
+
+</script>
+
+</body>
+</html>
