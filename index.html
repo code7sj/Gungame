@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="UTF-8">
-<title>Mobile Zombie Survival</title>
+<title>Mobile Shooting Range Pro</title>
 
 <style>
 
@@ -11,67 +11,31 @@ margin:0;
 overflow:hidden;
 background:black;
 font-family:Arial;
+color:white;
 }
 
 #ui{
 position:absolute;
 top:10px;
 left:10px;
-color:white;
-}
-
-#healthbar{
-width:200px;
-height:20px;
-background:red;
-}
-
-#health{
-height:20px;
-background:lime;
-width:100%;
 }
 
 #crosshair{
 position:absolute;
 top:50%;
 left:50%;
-width:18px;
-height:18px;
-margin-left:-9px;
-margin-top:-9px;
+width:20px;
+height:20px;
+margin-left:-10px;
+margin-top:-10px;
 border:2px solid white;
 border-radius:50%;
 }
 
-#joystick{
-position:absolute;
-bottom:40px;
-left:40px;
-width:120px;
-height:120px;
-background:rgba(255,255,255,0.2);
-border-radius:50%;
-}
-
-#shoot{
-position:absolute;
-bottom:60px;
-right:60px;
-width:90px;
-height:90px;
-background:red;
-border-radius:50%;
-color:white;
-font-size:20px;
-text-align:center;
-line-height:90px;
-}
-
 #gun{
 position:absolute;
-top:60px;
-left:10px;
+top:10px;
+right:10px;
 }
 
 </style>
@@ -82,199 +46,201 @@ left:10px;
 
 <div id="ui">
 
-Score : <span id="score">0</span>
-
-<div id="healthbar">
-<div id="health"></div>
-</div>
+Score : <span id="score">0</span><br>
+Best : <span id="best">0</span><br>
+Time : <span id="time">60</span>
 
 </div>
 
 <select id="gun">
 
 <option value="pistol">Pistol</option>
-<option value="shotgun">Shotgun</option>
-<option value="machine">Machine Gun</option>
+<option value="rifle">Rifle</option>
+<option value="sniper">Sniper</option>
 
 </select>
 
 <div id="crosshair"></div>
-<div id="joystick"></div>
-<div id="shoot">FIRE</div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.152.0/build/three.min.js"></script>
 
 <script>
 
-const scene=new THREE.Scene();
+let bestScore=localStorage.getItem("best")||0
+document.getElementById("best").innerText=bestScore
+
+const scene=new THREE.Scene()
 
 const camera=new THREE.PerspectiveCamera(
 75,
 window.innerWidth/window.innerHeight,
 0.1,
 1000
-);
+)
 
-const renderer=new THREE.WebGLRenderer();
-renderer.setSize(window.innerWidth,window.innerHeight);
-document.body.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer()
+renderer.setSize(window.innerWidth,window.innerHeight)
+document.body.appendChild(renderer.domElement)
 
-const light=new THREE.DirectionalLight(0xffffff,1);
-light.position.set(10,20,10);
-scene.add(light);
+const light=new THREE.DirectionalLight(0xffffff,1)
+light.position.set(10,20,10)
+scene.add(light)
 
-const floorGeo=new THREE.PlaneGeometry(200,200);
-const floorMat=new THREE.MeshStandardMaterial({color:0x444444});
-const floor=new THREE.Mesh(floorGeo,floorMat);
+const floorGeo=new THREE.PlaneGeometry(200,200)
+const floorMat=new THREE.MeshStandardMaterial({color:0x555555})
+const floor=new THREE.Mesh(floorGeo,floorMat)
 
-floor.rotation.x=-Math.PI/2;
-scene.add(floor);
+floor.rotation.x=-Math.PI/2
+scene.add(floor)
 
-camera.position.set(0,2,5);
+camera.position.set(0,2,5)
 
-let moveX=0;
-let moveZ=0;
+let targets=[]
+let score=0
+let time=60
 
-const joystick=document.getElementById("joystick");
+function spawnTarget(){
 
-joystick.addEventListener("touchmove",e=>{
+let group=new THREE.Group()
 
-let rect=joystick.getBoundingClientRect();
-let touch=e.touches[0];
+let outer=new THREE.Mesh(
+new THREE.CylinderGeometry(1,1,0.3,32),
+new THREE.MeshStandardMaterial({color:0xff0000})
+)
 
-moveX=(touch.clientX-rect.left-60)/60;
-moveZ=(touch.clientY-rect.top-60)/60;
+let mid=new THREE.Mesh(
+new THREE.CylinderGeometry(0.7,0.7,0.31,32),
+new THREE.MeshStandardMaterial({color:0xffffff})
+)
 
-});
+let inner=new THREE.Mesh(
+new THREE.CylinderGeometry(0.3,0.3,0.32,32),
+new THREE.MeshStandardMaterial({color:0xffff00})
+)
 
-joystick.addEventListener("touchend",()=>{
-moveX=0;
-moveZ=0;
-});
+outer.rotation.x=Math.PI/2
+mid.rotation.x=Math.PI/2
+inner.rotation.x=Math.PI/2
 
-let zombies=[];
-let score=0;
-let health=100;
+group.add(outer)
+group.add(mid)
+group.add(inner)
 
-document.getElementById("shoot").addEventListener("touchstart",shoot);
+group.position.set(
+Math.random()*20-10,
+3,
+Math.random()*-25
+)
+
+group.speed=Math.random()*0.08+0.03
+
+scene.add(group)
+
+targets.push(group)
+
+}
+
+setInterval(spawnTarget,900)
 
 function shoot(){
 
-let gun=document.getElementById("gun").value;
+let gun=document.getElementById("gun").value
 
-let range=4;
+let range=6
 
-if(gun=="shotgun") range=6;
-if(gun=="machine") range=5;
+if(gun=="rifle") range=8
+if(gun=="sniper") range=12
 
-zombies.forEach((z,i)=>{
+targets.forEach((t,i)=>{
 
-let dist=z.position.distanceTo(camera.position);
+let dist=t.position.distanceTo(camera.position)
 
 if(dist<range){
 
-explosion(z.position);
+explosion(t.position)
 
-scene.remove(z);
+scene.remove(t)
 
-zombies.splice(i,1);
+targets.splice(i,1)
 
-score++;
+let points=10
 
-document.getElementById("score").innerText=score;
+if(gun=="sniper") points=15
 
-}
+score+=points
 
-});
-
-}
-
-function spawnZombie(){
-
-const geo=new THREE.BoxGeometry(1,2,1);
-const mat=new THREE.MeshStandardMaterial({color:0x00aa00});
-
-const zombie=new THREE.Mesh(geo,mat);
-
-zombie.position.set(
-Math.random()*20-10,
-1,
-Math.random()*-40
-);
-
-scene.add(zombie);
-
-zombies.push(zombie);
+document.getElementById("score").innerText=score
 
 }
 
-setInterval(spawnZombie,2000);
+})
+
+}
+
+document.addEventListener("touchstart",shoot)
 
 function explosion(pos){
 
-for(let i=0;i<6;i++){
+for(let i=0;i<10;i++){
 
-const geo=new THREE.SphereGeometry(0.2);
-const mat=new THREE.MeshBasicMaterial({color:0xffaa00});
+let geo=new THREE.SphereGeometry(0.2)
+let mat=new THREE.MeshBasicMaterial({color:0xffaa00})
 
-const p=new THREE.Mesh(geo,mat);
+let p=new THREE.Mesh(geo,mat)
 
-p.position.copy(pos);
+p.position.copy(pos)
 
-scene.add(p);
+scene.add(p)
 
-setTimeout(()=>{
-scene.remove(p);
-},300);
+setTimeout(()=>scene.remove(p),300)
 
 }
-
-}
-
-function movePlayer(){
-
-camera.position.x+=moveX*0.2;
-camera.position.z+=moveZ*0.2;
 
 }
 
 function animate(){
 
-requestAnimationFrame(animate);
+requestAnimationFrame(animate)
 
-movePlayer();
+targets.forEach(t=>{
 
-zombies.forEach(z=>{
+t.position.x+=t.speed
 
-let dir=new THREE.Vector3()
-.subVectors(camera.position,z.position)
-.normalize();
+if(t.position.x>12 || t.position.x<-12){
 
-z.position.add(dir.multiplyScalar(0.03));
-
-if(z.position.distanceTo(camera.position)<1.5){
-
-health--;
-
-document.getElementById("health").style.width=health+"%";
-
-if(health<=0){
-
-alert("Game Over");
-
-location.reload();
+t.speed*=-1
 
 }
 
-}
+})
 
-});
-
-renderer.render(scene,camera);
+renderer.render(scene,camera)
 
 }
 
-animate();
+animate()
+
+setInterval(()=>{
+
+time--
+
+document.getElementById("time").innerText=time
+
+if(time<=0){
+
+if(score>bestScore){
+
+localStorage.setItem("best",score)
+
+}
+
+alert("Game Over Score : "+score)
+
+location.reload()
+
+}
+
+},1000)
 
 </script>
 
